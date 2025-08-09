@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>高級ラウンジ★カラオケ会計ゲーム</title>
+<style>
+  :root { --bg:#0b0f1a; --panel:#11182a; --accent:#9ad1ff; --ok:#52d273; --ng:#ff6b6b; --text:#e6f0ff; }
+  html,body { margin:0; background:linear-gradient(180deg,#0b0f1a,#0a0d16 45%,#0b0f1a); color:var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif; }
+  .wrap { max-width:980px; margin:24px auto; padding:16px; }
+  h1 { font-size:20px; letter-spacing:0.08em; margin:0 0 12px; }
+  .card { background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:16px; box-shadow: 0 10px 30px rgba(0,0,0,0.4);}
+  .row { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; }
+  label { font-size:13px; opacity:0.9; display:block; margin-bottom:6px; }
+  select,button,input[type="number"] { background:#0e1424; color:var(--text); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:10px 12px; font-size:15px; }
+  button { cursor:pointer; transition:transform .03s ease, filter .15s ease; }
+  button:hover { filter:brightness(1.08); }
+  button:active { transform:scale(0.98); }
+  .primary { background:linear-gradient(180deg,#1a4b7d,#10345c); border-color:#183d67; }
+  .ghost { background:#0f1628; }
+  .meterWrap { position:relative; height:68px; border-radius:10px; background:#0a0f1e; border:1px solid rgba(255,255,255,0.08); overflow:hidden; }
+  .target { position:absolute; top:0; height:100%; width:80px; background:rgba(82,210,115,0.15); border-left:2px solid rgba(82,210,115,0.6); border-right:2px solid rgba(82,210,115,0.6); }
+  .cursor { position:absolute; top:0; height:100%; width:4px; background:var(--accent); box-shadow:0 0 16px var(--accent); }
+  .status { min-height:28px; }
+  .chip { display:inline-block; padding:4px 8px; border-radius:999px; background:#0e1526; border:1px solid rgba(255,255,255,0.1); font-size:12px; margin-right:6px; }
+  .scoreLine { display:flex; gap:8px; flex-wrap:wrap; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:720px){ .grid{ grid-template-columns:1fr; } }
+  .log { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; white-space:pre-wrap; background:#0b1222; border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:10px; max-height:280px; overflow:auto; }
+  .big { font-size:24px; font-weight:800; }
+  .muted { opacity:.8; font-size:13px; }
+  .bill { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>高級ラウンジ★カラオケ会計ゲーム</h1>
+  <div class="card" style="margin-bottom:14px;">
+    <div class="row">
+      <div>
+        <label>1. 曲を選ぶ（全5回）</label>
+        <select id="songSel">
+          <option value="mata">また会える日まで（バラード｜易）</option>
+          <option value="natsu">あー夏休み（ポップ｜普）</option>
+          <option value="ito">糸（バラード｜易）</option>
+          <option value="ultra">ultra Soul（アップテンポ｜難）</option>
+          <option value="livin">Livin' on a Prayer（ロック｜難）</option>
+        </select>
+      </div>
+      <div>
+        <label>2. ベース会計（円・税サ込目安）</label>
+        <input id="baseBill" type="number" value="60000" step="1000" min="0" />
+      </div>
+      <div style="margin-left:auto;">
+        <button id="startBtn" class="primary">歌う！(スペース/タップでストップ)</button>
+      </div>
+    </div>
+    <div class="muted">※ゲージが動き出したら <b>スペースキー</b> または <b>タップ</b> で止めよう。中央の緑ゾーンに近いほど高評価。</div>
+    <div id="meter" class="meterWrap" style="margin-top:10px;">
+      <div id="target" class="target"></div>
+      <div id="cursor" class="cursor" style="left:0;"></div>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <div class="scoreLine">
+        <span id="roundChip" class="chip">ラウンド 1 / 5</span>
+        <span id="girlChip" class="chip">女の子の雰囲気：？？？</span>
+        <span id="moodChip" class="chip">場のノリ：？？？</span>
+      </div>
+      <div id="status" class="status"></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="row" style="justify-content:space-between; align-items:baseline;">
+        <div class="big">成績</div>
+        <div class="muted">（歌唱×タイミング×相性）</div>
+      </div>
+      <div id="summary" style="margin-top:6px;"></div>
+      <div class="log" id="log" style="margin-top:10px;"></div>
+    </div>
+    <div class="card">
+      <div class="big">お会計</div>
+      <div id="billBox" style="margin-top:10px;">
+        <div>ベース会計：<span class="bill" id="baseBillOut">¥60,000</span></div>
+        <div>評価係数：<span id="coefOut">—</span></div>
+        <div style="margin-top:6px; font-size:20px;">最終お会計：<b class="bill" id="finalOut">—</b></div>
+      </div>
+      <div class="muted" style="margin-top:8px;">※平均スコアに応じて割増/割引されます。</div>
+      <ul class="muted">
+        <li>平均85以上：40%オフ</li>
+        <li>70〜84.9：20%オフ</li>
+        <li>50〜69.9：±0%</li>
+        <li>35〜49.9：20%アップ</li>
+        <li>34.9以下：40%アップ</li>
+      </ul>
+      <button id="resetBtn" class="ghost" style="margin-top:8px;">最初からやり直す</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ── 楽曲データ（難易度＝ターゲット幅、スピード＝カーソル速度）
+  const SONGS = {
+    mata:  { name: "また会える日まで", genre:"バラード", diff: 0.18, speed: 1.1 },
+    natsu: { name: "あー夏休み",     genre:"ポップ",   diff: 0.14, speed: 1.35 },
+    ito:   { name: "糸",             genre:"バラード", diff: 0.20, speed: 1.05 },
+    ultra: { name: "ultra Soul",     genre:"アップ",   diff: 0.10, speed: 1.6 },
+    livin: { name: "Livin' on a Prayer", genre:"ロック", diff: 0.105, speed: 1.55 },
+  };
+
+  // ── 女の子の質（毎回変わる：相性やご機嫌に影響）
+  const GIRLS = [
+    { label:"VIP常連・超シビア", like:["バラード"], picky:0.85, mood:0.95 },
+    { label:"ノリ良し・甘め採点", like:["アップ","ロック","ポップ"], picky:1.05, mood:1.1 },
+    { label:"職人肌・音程重視", like:["バラード","ポップ"], picky:0.95, mood:1.0 },
+    { label:"洋楽推し・通", like:["ロック"], picky:0.9, mood:1.02 },
+    { label:"新人・応援モード", like:["全部"], picky:1.1, mood:1.15 },
+  };
+
+  // ── 場のノリ（タイミング運）
+  const MOODS = [
+    { label:"静かに聴く空気", mod:0.95 },
+    { label:"拍手喝采の神タイミング", mod:1.15 },
+    { label:"普通の流れ", mod:1.0 },
+    { label:"となり卓が盛り上がり過ぎ", mod:0.9 },
+  ];
+
+  // ── DOM
+  const el = (id)=>document.getElementById(id);
+  const songSel=el("songSel");
+  const startBtn=el("startBtn");
+  const resetBtn=el("resetBtn");
+  const meter=el("meter");
+  const targetEl=el("target");
+  const cursorEl=el("cursor");
+  const status=el("status");
+  const log=el("log");
+  const roundChip=el("roundChip");
+  const girlChip=el("girlChip");
+  const moodChip=el("moodChip");
+  const summary=el("summary");
+  const baseBillIn=el("baseBill");
+  const baseBillOut=el("baseBillOut");
+  const coefOut=el("coefOut");
+  const finalOut=el("finalOut");
+
+  // ── 状態
+  let round=1, maxRound=5;
+  let running=false, t=0, dir=1;
+  let width=0, targetLeft=0, targetWidth=0, cursorX=0;
+  let rafId=null;
+  const results=[];
+  let currentGirl=null, currentMood=null;
+
+  // ── utils
+  const yen = n => "¥"+(Math.round(n).toLocaleString());
+  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+  function pick(arr){ return arr[(Math.random()*arr.length)|0]; }
+  function now(){ return performance.now(); }
+
+  function nextContext() {
+    currentGirl = pick(GIRLS);
+    currentMood = pick(MOODS);
+    girlChip.textContent = `女の子の雰囲気：${currentGirl.label}`;
+    moodChip.textContent = `場のノリ：${currentMood.label}`;
+  }
+
+  function layoutMeter(){
+    width = meter.clientWidth;
+    const key = songSel.value;
+    const s = SONGS[key];
+    const center = 0.5 + (Math.random()*0.2-0.1); // 毎回ちょいズラし
+    targetWidth = width * s.diff;
+    targetLeft = clamp(width*center - targetWidth/2, 6, width - targetWidth - 6);
+    targetEl.style.left = targetLeft+"px";
+    targetEl.style.width = targetWidth+"px";
+    cursorX = 0;
+    cursorEl.style.left = "0px";
+  }
+
+  function startRun(){
+    if(running || round>maxRound) return;
+    running=true;
+    status.textContent = "♪ 動いたらスペース/タップでストップ！";
+    startBtn.disabled=true;
+    layoutMeter();
+
+    // 走らせる
+    const speed = SONGS[songSel.value].speed;
+    let last = now();
+    function tick(){
+      const n = now();
+      const dt = (n - last) / 1000; last = n;
+      cursorX += dir * dt * width * speed;
+      if(cursorX <= 0){ cursorX=0; dir=1; }
+      if(cursorX >= width){ cursorX=width; dir=-1; }
+      cursorEl.style.left = cursorX + "px";
+      rafId = requestAnimationFrame(tick);
+    }
+    tick();
+  }
+
+  function stopRun(){
+    if(!running) return;
+    running=false;
+    if(rafId){ cancelAnimationFrame(rafId); rafId=null; }
+    evaluate();
+    startBtn.disabled=false;
+  }
+
+  function likesGenre(girl, song){
+    if(girl.like.includes("全部")) return 1.08;
+    const hit = girl.like.some(g=>song.genre.includes(g));
+    return hit ? 1.06 : 1.0;
+  }
+
+  function evaluate(){
+    const key = songSel.value;
+    const s = SONGS[key];
+    const center = targetLeft + targetWidth/2;
+    const miss = Math.abs(cursorX - center) / (width/2); // 0〜1程度
+    let timing = clamp(1.2 - miss*1.6, 0, 1.2); // タイミング基礎
+    let grade;
+    if(miss < (targetWidth/2)/width) grade="PERFECT";
+    else if(miss < (targetWidth)/width) grade="GOOD";
+    else grade="BAD";
+
+    // 女の子補正・場のノリ補正・ジャンル相性
+    const girlPickiness = currentGirl.picky; // >1 甘い
+    const girlMood = currentGirl.mood;
+    const room = currentMood.mod;
+    const genreBoost = likesGenre(currentGirl, s); // 1.06等
+    const jitter = 0.97 + Math.random()*0.06;     // ちょい運
+
+    let score = 100 * timing * girlPickiness * girlMood * room * genreBoost * jitter;
+    score = clamp(score, 0, 100);
+
+    // ログ & 次へ
+    const row = {
+      round, song:s.name, genre:s.genre, grade,
+      timing: (timing*100)|0, girl: currentGirl.label, mood: currentMood.label,
+      score: Math.round(score)
+    };
+    results.push(row);
+    log.textContent = `R${row.round}｜${row.song}｜${row.grade}｜相性:${row.girl}｜空気:${row.mood} → スコア ${row.score}\n` + log.textContent;
+
+    status.innerHTML = `<b>${row.grade}</b>！ スコア <b>${row.score}</b> ／ 相性ボーナス反映済み`;
+    round++;
+    roundChip.textContent = `ラウンド ${Math.min(round,maxRound)} / 5`;
+
+    if(round<=maxRound){
+      // 次ラウンドの相手・空気は更新
+      nextContext();
+    } else {
+      finish();
+    }
+    refreshSummary();
+  }
+
+  function refreshSummary(){
+    const avg = results.length ? results.reduce((a,b)=>a+b.score,0)/results.length : 0;
+    const base = parseFloat(baseBillIn.value||0);
+    baseBillOut.textContent = yen(base);
+
+    // 係数テーブル
+    let coef, label;
+    if(avg>=85){ coef=0.6; label="平均85以上：40%オフ"; }
+    else if(avg>=70){ coef=0.8; label="平均70〜84.9：20%オフ"; }
+    else if(avg>=50){ coef=1.0; label="平均50〜69.9：±0%"; }
+    else if(avg>=35){ coef=1.2; label="平均35〜49.9：20%アップ"; }
+    else { coef=1.4; label="平均34.9以下：40%アップ"; }
+
+    coefOut.textContent = `${label}（係数×${coef.toFixed(2)}）`;
+    const final = base * coef;
+    finalOut.textContent = results.length ? yen(final) : "—";
+
+    // 明細
+    const rows = results.map(r=>`R${r.round}. ${r.song}（${r.genre}）… ${r.score}`);
+    summary.innerHTML = results.length
+      ? `平均スコア：<b>${avg.toFixed(1)}</b>　／　ラウンド別：${rows.join(" / ")}`
+      : `まだ歌っていません。`;
+  }
+
+  function finish(){
+    status.innerHTML = `<b>全5曲終了！</b> お会計は右側パネルをチェック。もう一度遊ぶ場合は「最初からやり直す」。`;
+    startBtn.disabled=true;
+  }
+
+  function reset(){
+    results.length = 0;
+    round = 1;
+    running=false;
+    startBtn.disabled=false;
+    status.textContent = "";
+    log.textContent = "";
+    roundChip.textContent = `ラウンド 1 / 5`;
+    girlChip.textContent = `女の子の雰囲気：？？？`;
+    moodChip.textContent = `場のノリ：？？？`;
+    finalOut.textContent = "—";
+    coefOut.textContent = "—";
+    summary.textContent = "";
+    layoutMeter();
+    nextContext();
+  }
+
+  // ── イベント
+  startBtn.addEventListener("click", ()=> {
+    if(!running){
+      if(round>maxRound) return;
+      startRun();
+    }
+  });
+
+  function handlePress(){
+    if(running) stopRun();
+  }
+  window.addEventListener("keydown", (e)=>{
+    if(e.code==="Space"){ e.preventDefault(); handlePress(); }
+  });
+  document.getElementById("meter").addEventListener("click", handlePress);
+  document.getElementById("meter").addEventListener("touchstart", (e)=>{ e.preventDefault(); handlePress(); }, {passive:false});
+  resetBtn.addEventListener("click", reset);
+  baseBillIn.addEventListener("change", refreshSummary);
+  window.addEventListener("resize", layoutMeter);
+
+  // 初期化
+  reset();
+})();
+</script>
+</body>
+</html>
